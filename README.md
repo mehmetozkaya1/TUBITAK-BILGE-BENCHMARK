@@ -39,7 +39,14 @@ python -m scripts.make_report       # -> rapor/BILGE_Turkce_Retrieval_Raporu.pdf
 
 Hızlı deneme: `python -m scripts.run_benchmark --models bilge qwen3-0.6b --limit 100`
 
-Gereksinimler: `torch`, `sentence-transformers`, `transformers`, `datasets`, `einops`, `pandas`,
-`matplotlib`, `reportlab`, `python-dotenv`.
+Kurulum (Python 3.10):
+
+```bash
+pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121   # CUDA destekli PyTorch
+pip install -r requirements.txt
+```
+
+Sürümler sabitlenmiştir: gte-multilingual, transformers 4.57.1 ile uyumlu bir revizyona sabitli;
+PyTorch'u 2.6+'ya yükseltmek bazı modellerin davranışını değiştirebilir.
 
 Temizlik: `hf_cache/` klasörünü silmek yeterli.

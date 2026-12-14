@@ -1,0 +1,15 @@
+# Benchmark'ın çalıştırıldığı sürümler (Python 3.10).
+# PyTorch'u CUDA desteğiyle kurmak için önce:
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1
+sentence-transformers==3.4.1
+transformers==4.57.1
+huggingface-hub==0.34.4
+datasets==3.5.0
+einops==0.8.2
+numpy==1.26.4
+pandas==2.2.3
+matplotlib==3.10.3
+reportlab==5.0.0
+pillow==10.1.0
+python-dotenv==1.0.0
