@@ -1,36 +1,20 @@
 """Benchmark için modelleri ve veri setlerini proje içindeki hf_cache/ klasörüne indirir.
 
-Kullanım:
-    python download.py                 # 7 model + veri setleri
-    python download.py --with-4b       # + Qwen3-Embedding-4B (~8 GB)
-    python download.py --skip-verify   # modelleri yükleyerek doğrulamayı atla
+Kullanım (proje kökünden):
+    python -m scripts.download                 # 5 model + veri setleri
+    python -m scripts.download --with-4b       # + Qwen3-Embedding-4B (~8 GB)
+    python -m scripts.download --skip-verify   # modelleri yükleyerek doğrulamayı atla
 
 Temizlik: hf_cache/ klasörünü silmek yeterli.
-Diğer script'lerde de en başta (HF import'larından önce) aynı HF_HOME ayarlanmalı.
 """
+import argparse
 import os
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-os.environ["HF_HOME"] = os.path.join(ROOT, "hf_cache")
-os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-MODELS_DIR = os.path.join(ROOT, "hf_cache", "models")
-
-
-def model_dir(name):
-    """Modelin yerel klasörü. Benchmark'ta SentenceTransformer(model_dir(name)) ile yüklenir."""
-    return os.path.join(MODELS_DIR, name.replace("/", "--"))
-
-import argparse  # noqa: E402
+from bench import config
+from bench.config import model_dir
 
 from datasets import load_dataset  # noqa: E402
-from dotenv import get_key  # noqa: E402
-import huggingface_hub.file_download as _fd  # noqa: E402
 from huggingface_hub import login, snapshot_download  # noqa: E402
-
-# Windows'ta (Developer Mode kapalı) HF symlink desteğini yanlış tespit edip yarım dosya bırakabiliyor;
-# trust_remote_code ile çekilen ek kod depoları (ör. jina) bu yüzden bozuluyordu. Kopyalama moduna zorla.
-# Benchmark script'inde de aynı satır gerekli.
-_fd.are_symlinks_supported = lambda *a, **k: False
 
 # Model -> sabit revision. gte'nin son sürümü yeni transformers (model_type="gte") gerektiriyor;
 # 4.56'da çalışan, ek kodlu (auto_map) son sürüm kullanılıyor.
@@ -42,7 +26,6 @@ MODELS = [
     "intfloat/multilingual-e5-large-instruct",
     "jinaai/jina-embeddings-v3",
     "Alibaba-NLP/gte-multilingual-base",
-    "google/embeddinggemma-300m",
 ]
 OPTIONAL_MODELS = ["Qwen/Qwen3-Embedding-4B"]
 
@@ -50,6 +33,13 @@ OPTIONAL_MODELS = ["Qwen/Qwen3-Embedding-4B"]
 DATASETS = [
     ("google/xquad", "xquad.tr", "validation"),
     ("facebook/belebele", "tur_Latn", "test"),
+    # MTEB formatı: corpus / queries / qrels ayrı config'ler
+    ("mteb/TurHistQuadRetrieval", "corpus", "test"),
+    ("mteb/TurHistQuadRetrieval", "queries", "test"),
+    ("mteb/TurHistQuadRetrieval", "qrels", "test"),
+    ("mteb/WebFAQRetrieval", "tur-corpus", "test"),  # ~145 bin doküman, 26 MB
+    ("mteb/WebFAQRetrieval", "tur-queries", "test"),
+    ("mteb/WebFAQRetrieval", "tur-qrels", "test"),
 ]
 
 # Kullanmadığımız formatlar (ONNX, OpenVINO, TF, Flax) indirilmez.
@@ -97,7 +87,7 @@ def main():
     ap.add_argument("--skip-verify", action="store_true")
     args = ap.parse_args()
 
-    token = get_key(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), "HUGGINGFACE_API_TOKEN")
+    token = config.hf_token()
     if token:
         login(token)
 

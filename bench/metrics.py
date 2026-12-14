@@ -2,6 +2,19 @@
 import numpy as np
 
 
+def _top_k(scores, k, chunk=256):
+    """Her satırın en yüksek k skorunun indeksleri (büyükten küçüğe).
+    Tam argsort yerine argpartition + parça parça: büyük korpusta (WebFAQ ~145 bin) hızlı ve az bellek."""
+    k = min(k, scores.shape[1])
+    out = np.empty((scores.shape[0], k), dtype=np.int64)
+    for s in range(0, scores.shape[0], chunk):
+        part = scores[s : s + chunk]
+        idx = np.argpartition(-part, k - 1, axis=1)[:, :k]
+        order = np.argsort(-np.take_along_axis(part, idx, axis=1), axis=1)
+        out[s : s + chunk] = np.take_along_axis(idx, order, axis=1)
+    return out
+
+
 def evaluate(scores, qrels, k=10):
     """
     scores : (n_query, n_doc) benzerlik matrisi
@@ -10,7 +23,7 @@ def evaluate(scores, qrels, k=10):
     """
 
     # Her sorgu için en yüksek skorlu k dokümanın indeskleri (büyükten küçüğe)
-    top_k = np.argsort(-scores, axis=1)[:, :k]
+    top_k = _top_k(scores, k)
     discounts = 1.0 / np.log2(np.arange(2, k + 2)) # 1 / log2(sıra + 1)
 
     results = {"nDCG@10": [], "MRR@10": [], "R@1": [], "R@5": [], "R@10": []}

@@ -1,28 +1,18 @@
 """ Benchmark modelleri ve her birinin sorgu/doküman encode kuralları """
-import os
+import logging
+import warnings
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-os.environ["HF_HOME"] = os.path.join(ROOT, "hf_cache")
-os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+from . import config
 
-import huggingface_hub.file_download as _fd  # noqa: E402
-
-_fd.are_symlinks_supported = lambda *a, **k: False
-
-import logging  # noqa: E402
-import warnings  # noqa: E402
+import torch  # noqa: E402
 import transformers  # noqa: E402
+from sentence_transformers import SentenceTransformer  # noqa: E402
 
 # Uyarıları deaktif etme
 transformers.logging.set_verbosity_error()
 logging.getLogger("sentence_transformers").setLevel(logging.ERROR)
 logging.getLogger("transformers_modules").setLevel(logging.ERROR)
 warnings.filterwarnings("ignore")
-
-import torch  # noqa: E402
-from sentence_transformers import SentenceTransformer  # noqa: E402
-
-MODELS_DIR = os.path.join(ROOT, "hf_cache", "models")
 
 MODELS = {
     "bilge": dict(
@@ -46,15 +36,10 @@ MODELS = {
         hf_name="Alibaba-NLP/gte-multilingual-base", params="305M",
         query={}, doc={},
     ),
-    "embeddinggemma": dict(
-        hf_name="google/embeddinggemma-300m", params="300M",
-        query={"prompt_name": "query"}, doc={"prompt_name": "document"},
-        dtype=torch.bfloat16,  # fp16'da taşma yapıyor
-    ),
 }
 
 def model_path(key):
-    return os.path.join(MODELS_DIR, MODELS[key]["hf_name"].replace("/", "--"))
+    return config.model_dir(MODELS[key]["hf_name"])
 
 
 def load_model(key, max_seq_length=512):

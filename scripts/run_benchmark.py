@@ -1,9 +1,9 @@
 """
 Türkçe retrieval benchmark.
 
-Kullanım:
-    python run_benchmark.py # tüm modeller, tüm veri setleri
-    python run_benchmark.py --models bilge qwen3-0.6b --limit 100 # hızlı deneme
+Kullanım (proje kökünden):
+    python -m scripts.run_benchmark  # tüm modeller, tüm veri setleri
+    python -m scripts.run_benchmark --models bilge qwen3-0.6b --limit 100  # hızlı deneme
 """
 
 import argparse
@@ -11,15 +11,28 @@ import gc
 import os
 import time
 
-import models as M
-from datasets_tr import DATASETS
-from evaluate import evaluate
+from bench import models as M
+from bench.config import RESULTS_CSV, RESULTS_DIR
+from bench.datasets_tr import DATASETS
+from bench.metrics import evaluate
 
 import pandas as pd
 import torch
 
-RESULTS_DIR = os.path.join(M.ROOT, "results")
-RESULTS_CSV = os.path.join(RESULTS_DIR, "retrieval.csv")
+METRICS = ["nDCG@10", "MRR@10", "R@1", "R@5", "R@10"]
+
+
+def save(rows):
+    """Yeni satırları CSV'ye yaz; aynı (model, dataset) için eski satırı değiştirir, diğerlerini korur."""
+    new = pd.DataFrame(rows)
+    if os.path.exists(RESULTS_CSV):
+        old = pd.read_csv(RESULTS_CSV)
+        keys = set(zip(new["model"], new["dataset"]))
+        old = old[[(m, d) not in keys for m, d in zip(old["model"], old["dataset"])]]
+        new = pd.concat([old, new], ignore_index=True)
+    new.to_csv(RESULTS_CSV, index=False)
+    return new
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -67,23 +80,27 @@ def main():
                 "vram_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
             }
             rows.append(row)
-            print(f"  {name:12s} nDCG@10={res['nDCG@10']:6.2f}  R@1={res['R@1']:6.2f}  ({row['sec']} sn)")
+            print(f"  {name:12s} " + "  ".join(f"{m}={res[m]:6.2f}" for m in METRICS)
+                  + f"  ({row['sec']} sn)")
+            del q_emb, d_emb, scores
 
         del model
         gc.collect()
         torch.cuda.empty_cache()
-        pd.DataFrame(rows).to_csv(RESULTS_CSV, index=False) # her modelden sonra kaydet
+        save(rows)  # her modelden sonra kaydet
 
-    # Özet tablo
+    # Özet tablolar (CSV'deki tüm sonuçlar)
     if not rows:
         return
-    df = pd.DataFrame(rows)
-    summary = df.pivot_table(index=["model", "params"], columns="dataset", values="nDCG@10")
-    summary["ortalama"] = summary.mean(axis=1)
-    summary = summary.sort_values("ortalama", ascending=False).round(2)
+    df = pd.read_csv(RESULTS_CSV)
+    for name, part in df.groupby("dataset", sort=False):
+        print(f"\n===== {name} =====")
+        table = part.set_index(["model", "params"])[METRICS + ["sec", "vram_gb"]]
+        print(table.sort_values("nDCG@10", ascending=False).to_string())
 
-    print("\n===== nDCG@10 =====")
-    print(summary.to_string())
+    avg = df.groupby(["model", "params"])[METRICS].mean()
+    print("\n===== Ortalama (tüm veri setleri) =====")
+    print(avg.sort_values("nDCG@10", ascending=False).round(2).to_string())
     print(f"\nDetaylı sonuçlar: {RESULTS_CSV}")
 
 

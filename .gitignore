@@ -1,11 +1,10 @@
 # Gizli anahtarlar
 .env
 
-# İndirilen modeller + veri setleri (download.py ile yeniden indirilebilir)
+# İndirilen modeller + veri setleri (python -m scripts.download ile yeniden indirilebilir)
 hf_cache/
 
-# Çıktılar ve loglar
-results/
+# Loglar
 *.log
 
 # Python
