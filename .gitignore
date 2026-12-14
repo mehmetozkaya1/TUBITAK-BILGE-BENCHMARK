@@ -1,1 +1,22 @@
+# Gizli anahtarlar
 .env
+
+# İndirilen modeller + veri setleri (download.py ile yeniden indirilebilir)
+hf_cache/
+
+# Çıktılar ve loglar
+results/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
